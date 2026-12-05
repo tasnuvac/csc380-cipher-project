@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Substitution Cipher</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <h1>Substitution Cipher</h1>
+      <p>Encrypt and decrypt messages with a repeating sequence of alphabet shifts.</p>
+    </header>
+
+    <div class="workspace">
+      <form class="panel" id="cipher-form" aria-label="Cipher input">
+        <label class="field-title" for="message">Message</label>
+        <textarea id="message" rows="2" spellcheck="false" placeholder="Enter text to encrypt or decrypt">HELLO</textarea>
+
+        <fieldset>
+          <legend>Shift keys</legend>
+          <p class="hint" id="key-hint">Enter at least three whole numbers from 1 to 25.</p>
+          <div class="key-fields" id="key-fields" aria-describedby="key-hint">
+            <label>Key 1 <input type="text" inputmode="numeric" class="key-input" value="3"></label>
+            <label>Key 2 <input type="text" inputmode="numeric" class="key-input" value="7"></label>
+            <label>Key 3 <input type="text" inputmode="numeric" class="key-input" value="12"></label>
+          </div>
+        </fieldset>
+
+        <div class="form-actions">
+          <div class="key-actions">
+            <button type="button" class="text-button" id="add-key">+ Add key</button>
+            <button type="button" class="text-button" id="remove-key" hidden>Remove last key</button>
+          </div>
+          <div class="action-row">
+            <button type="submit" class="primary" value="encrypt">Encrypt</button>
+            <button type="submit" value="decrypt">Decrypt</button>
+          </div>
+        </div>
+        <p id="error" class="error" role="alert" aria-atomic="true"></p>
+      </form>
+
+      <section class="panel" aria-labelledby="result-label">
+        <label class="field-title" for="result" id="result-label" aria-live="polite">Result</label>
+        <textarea id="result" rows="2" readonly placeholder="Your result will appear here"></textarea>
+        <button type="button" id="reuse-result" disabled>Use output as input</button>
+      </section>
+    </div>
+
+    <section class="panel steps" aria-labelledby="steps-title">
+      <h2 id="steps-title">Step-by-step key sequence</h2>
+      <p class="hint">Keys repeat in order. Only letters A–Z advance the sequence.</p>
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="steps-title">
+        <table aria-labelledby="steps-title">
+          <thead>
+            <tr>
+              <th scope="col">Letter #</th>
+              <th scope="col">Input</th>
+              <th scope="col">Key</th>
+              <th scope="col">Calculation</th>
+              <th scope="col">Output</th>
+            </tr>
+          </thead>
+          <tbody id="steps-body">
+            <tr><td colspan="5" class="table-note">Run Encrypt or Decrypt to see each step.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

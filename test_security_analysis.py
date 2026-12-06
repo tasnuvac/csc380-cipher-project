@@ -18,8 +18,7 @@ class TestSecurityAnalysis(unittest.TestCase):
             with self.subTest(count=count), self.assertRaises(ValueError):
                 key_combinations(count)
 
-    def test_brute_force_recovers_sample_keys(self):
-        keys, attempts, seconds = brute_force_demo()
-        self.assertEqual(keys, (3, 7, 12))
-        self.assertEqual(attempts, 1_412)
-        self.assertGreaterEqual(seconds, 0)
+    def test_three_matching_letters_are_not_a_full_match(self):
+        # AAA -> BCD fits shifts (1, 2, 3), but the fourth A must then become B.
+        with self.assertRaises(ValueError):
+            brute_force_demo("AAAA", "BCDX")

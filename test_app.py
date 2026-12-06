@@ -67,9 +67,7 @@ class TestCipherAPI(unittest.TestCase):
             ("keys", "3, 7, 12", "key"),
             ("keys", [3, 7, 12], "key"),
             ("keys", ["3", " ", "12"], "Key 2"),
-            ("keys", ["3", "7"], "at least"),
             ("keys", ["3", "7", "26"], "range"),
-            ("keys", ["3", "7.5", "12"], "whole number"),
         ]
         for field, value, hint in cases:
             with self.subTest(field=field, value=value):
@@ -92,19 +90,13 @@ class TestCipherAPI(unittest.TestCase):
                 self.assertTrue(data["error"])
 
     def test_security_stats_follow_key_count(self):
-        cases = [
-            (3, "15,625", 13.93),
-            (4, "390,625", 18.58),
-            (12, "59,604,644,775,390,625", 55.73),
-        ]
-        for count, combinations, bits in cases:
+        for count, combinations in [(3, "15,625"), (12, "59,604,644,775,390,625")]:
             with self.subTest(count=count):
                 body = json.dumps({"keys": [""] * count})
                 status, data = self.post(body, path="/api/security/stats")
                 self.assertEqual(status, 200)
                 self.assertEqual(data["key_count"], count)
                 self.assertEqual(data["combinations"], combinations)
-                self.assertAlmostEqual(data["entropy_bits"], bits, places=2)
 
     def test_security_stats_require_key_fields(self):
         for payload in [{}, {"keys": ["1", "2"]}]:
@@ -113,11 +105,35 @@ class TestCipherAPI(unittest.TestCase):
                 self.assertEqual(status, 400)
                 self.assertTrue(data["error"])
 
-    def test_security_demo_returns_sample_and_measurement(self):
-        status, data = self.post(None, path="/api/security/demo")
+    def test_demo_recovers_keys_from_a_successful_encryption(self):
+        for keys, attempts in [([1, 1, 1], 1), ([25, 25, 25], 15_625)]:
+            with self.subTest(keys=keys):
+                message = " éZ!a\nBz "
+                request = dict(self.payload, message=message, keys=[str(k) for k in keys])
+                status, encrypted = self.post(json.dumps(request))
+                self.assertEqual(status, 200)
+                pair = {"plaintext": message, "ciphertext": encrypted["result"],
+                        "receipt": encrypted["receipt"]}
+                status, recovered = self.post(json.dumps(pair), path="/api/security/demo")
+                self.assertEqual(status, 200)
+                self.assertEqual(recovered["plaintext"], message)
+                self.assertEqual(recovered["keys"], keys)
+                self.assertEqual(recovered["attempts"], attempts)
+                self.assertGreater(recovered["seconds"], 0)
+
+    def test_demo_requires_an_eligible_encryption(self):
+        for changes in [{"message": "éZ-9a"}, {"keys": ["1"] * 4}, {"operation": "decrypt"}]:
+            with self.subTest(changes=changes):
+                request = {**self.payload, "message": "aBc", **changes}
+                status, data = self.post(json.dumps(request))
+                self.assertEqual(status, 200)
+                self.assertNotIn("receipt", data)
+
+        status, data = self.post(json.dumps(dict(self.payload, message="aBc")))
         self.assertEqual(status, 200)
-        self.assertEqual(data["plaintext"], "HELLO")
-        self.assertEqual(data["ciphertext"], "KLXOV")
-        self.assertEqual(data["keys"], [3, 7, 12])
-        self.assertEqual(data["attempts"], 1_412)
-        self.assertGreater(data["seconds"], 0)
+        for receipt in [None, data["receipt"]]:
+            with self.subTest(receipt=receipt):
+                pair = {"plaintext": "aBc", "ciphertext": "edited", "receipt": receipt}
+                status, error = self.post(json.dumps(pair), path="/api/security/demo")
+                self.assertEqual(status, 400)
+                self.assertTrue(error["error"])

@@ -16,9 +16,11 @@ Run `python3 -m unittest -v` to run all project tests.
 
 ## Security analysis
 
-Run `python3 security_analysis.py` to reproduce both examples. The script uses the same cipher functions as the web demo.
+Encrypt your own message, open **Security Analysis**, and click **Run Demo**. The search needs exactly three keys and at least three English letters so every shift is represented. Changing the message or keys clears the previous result. The original cipher still accepts longer key sequences and shorter messages.
 
-- **Brute force.** Each of the `n` key positions has 25 choices. Order matters and values can repeat, giving `25 ** n` sequences. Independent, uniformly random shifts give the maximum entropy of `n * log2(25)` bits. For three keys, that is 15,625 possibilities and 13.93 bits. Trying triples in order from `(1, 1, 1)`, the demo finds `(3, 7, 12)` on attempt 1,412. It recognizes the match because decrypting `KLXOV` gives the known word `HELLO` exactly. The word covers all three key positions, so only one triple matches.
+For a terminal demonstration, run `python3 security_analysis.py` and enter a message and three shifts.
+
+- **Brute force.** Each of the `n` key positions has 25 choices, giving `25 ** n` ordered sequences. Three independent, uniformly random shifts give 15,625 possibilities and at most 13.93 bits of entropy. The demo tries triples from `(1, 1, 1)` to `(25, 25, 25)`. It checks three letters to rule out wrong guesses quickly, then decrypts the entire ciphertext and compares it with the original message. The reported time measures the search on the server.
 - **Repeating shifts and frequency analysis.** With keys `(3, 7, 12)`, `AAA AAA AAA` becomes `DHM DHM DHM`. Spaces stay in place and each group starts at the same key position. With a three-key period, letters 1, 4, 7, and so on all use one shift. Given enough English text, the letter frequencies in each such group can be compared with English frequencies to estimate its shift.
-- **Known plaintext.** With `A = 0`, each aligned pair of letters gives its shift directly as `(ciphertext position - plaintext position) % 26`. In the demo, `H` becoming `K` gives `(10 - 7) % 26 = 3`. The first three letter pairs reveal the entire three-key sequence.
+- **Known plaintext.** With `A = 0`, each aligned pair of letters gives its shift directly as `(ciphertext position - plaintext position) % 26`. For example, `H` becoming `K` gives `(10 - 7) % 26 = 3`. The demo uses enumeration so you can see how many guesses it takes.
 - **Limits for modern encryption.** Every message starts at the first shift. Reusing the keys exposes matching prefixes, and the ciphertext preserves spaces, punctuation, and case. There is also no authentication to detect changes to a message. The teaching interface's step table explicitly shows both letters and the shift, so sharing that table reveals the transformation directly.

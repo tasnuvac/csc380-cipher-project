@@ -1,14 +1,14 @@
 """Serve the browser interface and run the group's cipher locally."""
 
+import hmac
 import json
+import secrets
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from cipher import decrypt, encrypt
-from security_analysis import (
-    SAMPLE_CIPHERTEXT, SAMPLE_PLAINTEXT, brute_force_demo, key_combinations, max_key_entropy,
-)
+from security_analysis import brute_force_demo, key_combinations, max_key_entropy
 
 
 WEB_DIR = Path(__file__).resolve().with_name("web")
@@ -19,6 +19,13 @@ ASSETS = {
     "/security.js": ("security.js", "text/javascript"),
 }
 OPERATIONS = {"encrypt": encrypt, "decrypt": decrypt}
+RECEIPT_SECRET = secrets.token_bytes(32)
+
+
+def encryption_receipt(plaintext, ciphertext):
+    """Let the browser refer back to an eligible encryption without storing messages here."""
+    pair = json.dumps([plaintext, ciphertext]).encode()
+    return hmac.new(RECEIPT_SECRET, pair, "sha256").hexdigest()
 
 
 def transform(data):
@@ -40,7 +47,10 @@ def transform(data):
             raise ValueError(f"Enter a value for Key {number}.")
 
     result, steps = OPERATIONS[operation](message, keys)
-    return {"result": result, "steps": steps}
+    response = {"result": result, "steps": steps}
+    if operation == "encrypt" and len(keys) == 3 and len(steps) >= 3:
+        response["receipt"] = encryption_receipt(message, result)
+    return response
 
 
 def security_stats(data):
@@ -56,7 +66,24 @@ def security_stats(data):
     }
 
 
-JSON_ROUTES = {"/api/transform": transform, "/api/security/stats": security_stats}
+def run_demo(data):
+    if not isinstance(data, dict):
+        raise ValueError("Encrypt the current message first.")
+    plaintext = data.get("plaintext")
+    ciphertext = data.get("ciphertext")
+    receipt = data.get("receipt")
+    if not all(isinstance(value, str) for value in (plaintext, ciphertext, receipt)):
+        raise ValueError("Encrypt the current message first.")
+    if not hmac.compare_digest(receipt.encode(), encryption_receipt(plaintext, ciphertext).encode()):
+        raise ValueError("Encrypt the current message again before running the demo.")
+    return brute_force_demo(plaintext, ciphertext)
+
+
+JSON_ROUTES = {
+    "/api/transform": transform,
+    "/api/security/stats": security_stats,
+    "/api/security/demo": run_demo,
+}
 
 
 class CipherHandler(BaseHTTPRequestHandler):
@@ -80,14 +107,6 @@ class CipherHandler(BaseHTTPRequestHandler):
         self.send_content(200, content_type, (WEB_DIR / filename).read_bytes())
 
     def do_POST(self):
-        if self.path == "/api/security/demo":
-            keys, attempts, seconds = brute_force_demo()
-            self.send_json(200, {
-                "plaintext": SAMPLE_PLAINTEXT, "ciphertext": SAMPLE_CIPHERTEXT,
-                "keys": keys, "attempts": attempts, "seconds": seconds,
-            })
-            return
-
         handler = JSON_ROUTES.get(self.path)
         if handler is None:
             self.send_error(404)

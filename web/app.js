@@ -1,3 +1,5 @@
+import { setEncryption } from "./security.js";
+
 const form = document.querySelector("#cipher-form");
 const message = document.querySelector("#message");
 const keyFields = document.querySelector("#key-fields");
@@ -10,6 +12,14 @@ const reuseResult = document.querySelector("#reuse-result");
 const stepsBody = document.querySelector("#steps-body");
 const actionButtons = form.querySelectorAll('button[type="submit"]');
 const minimumKeys = keyFields.childElementCount;
+let inputRevision = 0;
+
+function invalidateEncryption() {
+  inputRevision++;
+  setEncryption();
+}
+
+form.addEventListener("input", invalidateEncryption);
 
 addKey.addEventListener("click", () => {
   const label = document.createElement("label");
@@ -22,18 +32,21 @@ addKey.addEventListener("click", () => {
 
   label.append(input);
   keyFields.append(label);
+  invalidateEncryption();
   removeKey.hidden = false;
   input.focus();
 });
 
 removeKey.addEventListener("click", () => {
   keyFields.lastElementChild.remove();
+  invalidateEncryption();
   removeKey.hidden = keyFields.childElementCount === minimumKeys;
   if (removeKey.hidden) addKey.focus();
 });
 
 reuseResult.addEventListener("click", () => {
   message.value = result.value;
+  invalidateEncryption();
   message.focus();
 });
 
@@ -66,6 +79,9 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const operation = event.submitter?.value || "encrypt";
   const keys = Array.from(keyFields.querySelectorAll(".key-input"), (input) => input.value);
+  const plaintext = message.value;
+  invalidateEncryption();
+  const revision = inputRevision;
 
   error.textContent = "";
   actionButtons.forEach((button) => { button.disabled = true; });
@@ -73,7 +89,7 @@ form.addEventListener("submit", async (event) => {
     const response = await fetch("/api/transform", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ operation, message: message.value, keys }),
+      body: JSON.stringify({ operation, message: plaintext, keys }),
     });
     const data = await response.json();
 
@@ -86,6 +102,9 @@ form.addEventListener("submit", async (event) => {
     result.value = data.result;
     reuseResult.disabled = false;
     renderSteps(data.steps, "No letters were shifted.");
+    if (operation === "encrypt" && data.receipt && revision === inputRevision) {
+      setEncryption({ plaintext, ciphertext: data.result, receipt: data.receipt });
+    }
   } catch {
     showError("Could not reach the cipher server. Check that python3 app.py is running.");
   } finally {

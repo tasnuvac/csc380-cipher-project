@@ -4,10 +4,10 @@ from itertools import islice, product
 from math import log2
 from time import perf_counter
 
-from cipher import MAX_SHIFT, MIN_KEYS, MIN_SHIFT, decrypt, encrypt, parse_keys
+from cipher import ALPHABET_SIZE, MAX_SHIFT, MIN_KEYS, MIN_SHIFT, decrypt, encrypt, parse_keys
 
 
-ATTACK_KEY_COUNTS = (3, 4)
+ATTACK_KEY_COUNTS = (3, 4, 5)
 
 
 def key_combinations(key_count):
@@ -31,7 +31,7 @@ def first_letters(text, count):
 def brute_force_demo(plaintext, ciphertext, key_count=3):
     """Try each key sequence until the full decryption matches the known text."""
     if not isinstance(key_count, int) or key_count not in ATTACK_KEY_COUNTS:
-        raise ValueError("Use three or four keys for the interactive attack.")
+        raise ValueError("Use three to five keys for the interactive attack.")
     start = perf_counter()
     known_letters = first_letters(plaintext, key_count)
     encrypted_letters = first_letters(ciphertext, key_count)
@@ -39,8 +39,12 @@ def brute_force_demo(plaintext, ciphertext, key_count=3):
         raise ValueError(f"Use at least {key_count} English letters (A–Z).")
 
     shifts = range(MIN_SHIFT, MAX_SHIFT + 1)
+    first_cipher = ord(encrypted_letters[0].upper()) - ord("A")
+    first_plain = ord(known_letters[0].upper()) - ord("A")
     for attempts, candidate in enumerate(product(shifts, repeat=key_count), start=1):
-        # One letter per key is enough to reject a candidate, even for a long message.
+        # Reject a wrong first letter before building a decryption step table.
+        if (first_cipher - candidate[0]) % ALPHABET_SIZE != first_plain:
+            continue
         if decrypt(encrypted_letters, candidate)[0] == known_letters:
             recovered, _ = decrypt(ciphertext, candidate)
             if recovered == plaintext:
@@ -57,7 +61,7 @@ def brute_force_demo(plaintext, ciphertext, key_count=3):
 if __name__ == "__main__":
     try:
         message = input("Message to encrypt: ")
-        keys = parse_keys(input("Enter three or four shifts (1–25): "))
+        keys = parse_keys(input("Enter three to five shifts (1–25): "))
         ciphertext, _ = encrypt(message, keys)
         result = brute_force_demo(message, ciphertext, len(keys))
     except ValueError as error:

@@ -38,11 +38,11 @@ class TestBackendIntegration(unittest.TestCase):
         finally:
             connection.close()
 
-    def test_five_key_round_trip_returns_text_and_decryption_steps(self):
-        request = dict(self.payload, message=" Z-a!BcDe", keys=[" 2 ", "1", "5", "3", "4"])
+    def test_six_key_round_trip_returns_text_and_decryption_steps(self):
+        request = dict(self.payload, message=" Z-a!BcDe", keys=[" 2 ", "1", "5", "3", "4", "7"])
         status, data = self.post(json.dumps(request))
         self.assertEqual(status, 200)
-        self.assertEqual(data["result"], " B-b!GfHg")
+        self.assertEqual(data["result"], " B-b!GfHl")
 
         decryption = dict(request, operation="decrypt", message=data["result"])
         status, data = self.post(json.dumps(decryption))
@@ -113,6 +113,7 @@ class TestBackendIntegration(unittest.TestCase):
             (" éZ!a\nBz ", [25, 25, 25], 15_625),
             (" éZ!a\nBz ", [1, 1, 1, 1], 1),
             ("Park at 9!", [2, 1, 3, 4], 15_679),
+            ("éZ-a!B cD", [2, 1, 3, 4, 5], 391_955),
         ]
         for message, keys, attempts in cases:
             with self.subTest(keys=keys):
@@ -138,7 +139,8 @@ class TestBackendIntegration(unittest.TestCase):
         for changes in [
             {"message": "éZ-9a"},
             {"message": "é-A!b C", "keys": ["1"] * 4},
-            {"message": "ABCDE", "keys": ["1"] * 5},
+            {"message": "éAB-CD", "keys": ["1"] * 5},
+            {"message": "ABCDEF", "keys": ["1"] * 6},
             {"operation": "decrypt"},
         ]:
             with self.subTest(changes=changes):

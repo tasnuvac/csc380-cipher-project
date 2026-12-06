@@ -51,8 +51,8 @@ new MutationObserver(updateStats).observe(keyFields, { childList: true });
 export function setEncryption(encryption = null) {
   const keyCount = keyFields.childElementCount;
   let reason = "";
-  if (keyCount > 4) {
-    reason = "With five or more keys, the search space is too large for an interactive attack.";
+  if (keyCount > 5) {
+    reason = "With six or more keys, the search space is too large for an interactive attack.";
   } else if ((message.value.match(/[a-zA-Z]/g) || []).length < keyCount) {
     reason = `Include at least ${keyCount} English letters (A–Z), then encrypt.`;
   } else if (!encryption) {

@@ -74,19 +74,20 @@
       <summary class="field-title">Security Analysis</summary>
       <dl class="security-metrics" aria-live="polite">
         <div><dt>Number of keys</dt><dd id="security-count">…</dd></div>
-        <div><dt>Key combinations</dt><dd id="security-combinations">…</dd></div>
+        <div><dt>Possible key combinations</dt><dd id="security-combinations">…</dd></div>
       </dl>
       <p class="error" role="alert" id="stats-error"></p>
-      <p class="hint">Repeating shifts expose letter patterns. With three keys, just 15,625 combinations can be checked against known plaintext.</p>
 
       <section aria-labelledby="demo-title">
         <header class="security-demo-header">
           <div>
             <h2 id="demo-title">Brute-force demo</h2>
-            <p class="hint" id="demo-note" role="status">Encrypt the current message first.</p>
+            <p class="hint">This demo guesses the encryption keys by trying possible combinations and comparing the decrypted result with the original message.</p>
+            <p class="hint">Maximum attempts for a full search: <strong id="demo-maximum">…</strong></p>
           </div>
-          <button type="button" class="primary" id="run-security-demo" aria-describedby="demo-note" disabled>Run Demo</button>
+          <button type="button" class="primary" id="run-security-demo" aria-describedby="demo-note" disabled>Run Brute-Force Attack</button>
         </header>
+        <p class="hint" id="demo-note" role="status">Encrypt the current message first.</p>
         <p class="error" role="alert" id="demo-error"></p>
         <div aria-live="polite">
           <div id="demo-result" hidden>
@@ -97,9 +98,10 @@
             </div>
             <dl class="security-results" hidden>
               <div><dt>Recovered keys</dt><dd id="demo-keys"></dd></div>
-              <div><dt>Attempts</dt><dd id="demo-attempts"></dd></div>
-              <div><dt>Execution time</dt><dd id="demo-time"></dd></div>
+              <div><dt>Actual attempts</dt><dd id="demo-attempts"></dd></div>
+              <div><dt>Search time</dt><dd id="demo-time"></dd></div>
             </dl>
+            <p class="hint" id="demo-conclusion" hidden></p>
           </div>
         </div>
       </section>

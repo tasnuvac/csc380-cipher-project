@@ -39,8 +39,13 @@ def brute_force_demo(plaintext, ciphertext):
         if decrypt(encrypted_letters, candidate)[0] == known_letters:
             recovered, _ = decrypt(ciphertext, candidate)
             if recovered == plaintext:
-                return {"plaintext": recovered, "keys": candidate, "attempts": attempts,
-                        "seconds": perf_counter() - start}
+                return {
+                    "seconds": perf_counter() - start,
+                    "plaintext": recovered,
+                    "keys": candidate,
+                    "attempts": attempts,
+                    "total_combinations": key_combinations(len(candidate)),
+                }
     raise ValueError("No three-key sequence reproduced the original message.")
 
 

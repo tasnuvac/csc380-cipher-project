@@ -105,12 +105,17 @@ class TestBackendIntegration(unittest.TestCase):
                 self.assertTrue(data["error"])
 
     def test_demo_returns_the_recovered_message_keys_attempts_and_time(self):
-        for keys, attempts in [([1, 1, 1], 1), ([25, 25, 25], 15_625)]:
+        cases = [
+            ("A!b Z", [1, 1, 1], 1),
+            ("Park at 9!", [2, 1, 3], 628),
+            (" éZ!a\nBz ", [25, 25, 25], 15_625),
+        ]
+        for message, keys, attempts in cases:
             with self.subTest(keys=keys):
-                message = " éZ!a\nBz "
                 request = dict(self.payload, message=message, keys=[str(k) for k in keys])
                 status, encrypted = self.post(json.dumps(request))
                 self.assertEqual(status, 200)
+                self.assertTrue(encrypted.get("receipt"), "Eligible encryption must enable the attack")
                 pair = {
                     "plaintext": message,
                     "ciphertext": encrypted["result"],
@@ -121,6 +126,7 @@ class TestBackendIntegration(unittest.TestCase):
                 self.assertEqual(recovered["plaintext"], message)
                 self.assertEqual(recovered["keys"], keys)
                 self.assertEqual(recovered["attempts"], attempts)
+                self.assertEqual(recovered["total_combinations"], 15_625)
                 self.assertGreater(recovered["seconds"], 0)
 
     def test_ineligible_transforms_do_not_issue_a_demo_receipt(self):

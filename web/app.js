@@ -102,7 +102,7 @@ form.addEventListener("submit", async (event) => {
     result.value = data.result;
     reuseResult.disabled = false;
     renderSteps(data.steps, "No letters were shifted.");
-    if (operation === "encrypt" && data.receipt && revision === inputRevision) {
+    if (operation === "encrypt" && revision === inputRevision) {
       setEncryption({ plaintext, ciphertext: data.result, receipt: data.receipt });
     }
   } catch {

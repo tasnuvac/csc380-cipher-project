@@ -73,26 +73,48 @@
 
     <details class="panel security" id="security-panel">
       <summary class="field-title">Security Analysis</summary>
-      <p>Each key field has 25 possible shifts. Maximum entropy assumes each shift is chosen independently and at random.</p>
-      <dl class="security-values" aria-live="polite">
+      <dl class="security-metrics" aria-live="polite">
         <div><dt>Number of keys</dt><dd id="security-count">…</dd></div>
-        <div><dt>Possible combinations</dt><dd id="security-combinations">…</dd></div>
+        <div><dt>Key combinations</dt><dd id="security-combinations">…</dd></div>
         <div><dt>Maximum entropy</dt><dd id="security-entropy">…</dd></div>
       </dl>
       <p class="error" role="alert" id="stats-error"></p>
-      <p>Repeating shifts preserve letter-frequency patterns. Known plaintext can reveal the shifts, and the cipher cannot detect changes to a message.</p>
-      <p class="hint">The demo uses a fixed three-key sample. It verifies the recovered keys by checking that decryption exactly matches the known plaintext.</p>
-      <button type="button" id="run-security-demo">Run Brute-Force Demo</button>
-      <p class="error" role="alert" id="demo-error"></p>
-      <div aria-live="polite">
-        <dl class="security-values" id="demo-result" hidden>
-          <div><dt>Sample plaintext</dt><dd id="demo-plaintext"></dd></div>
-          <div><dt>Sample ciphertext</dt><dd id="demo-ciphertext"></dd></div>
-          <div><dt>Recovered keys</dt><dd id="demo-keys"></dd></div>
-          <div><dt>Attempts</dt><dd id="demo-attempts"></dd></div>
-          <div><dt>Execution time</dt><dd id="demo-time"></dd></div>
-        </dl>
-      </div>
+      <p class="hint">25 shifts per key. Maximum entropy assumes independent, uniformly random shifts.</p>
+
+      <section aria-labelledby="demo-title">
+        <header class="security-demo-header">
+          <div>
+            <h2 id="demo-title">Brute-force demo</h2>
+            <p class="hint">Fixed, known-plaintext example. A match decrypts to the exact sample word.</p>
+          </div>
+          <button type="button" class="primary" id="run-security-demo">Run Demo</button>
+        </header>
+        <p class="error" role="alert" id="demo-error"></p>
+        <div aria-live="polite">
+          <div id="demo-result" hidden>
+            <div class="security-flow">
+              <dl><dt>Sample ciphertext</dt><dd id="demo-ciphertext"></dd></dl>
+              <span aria-hidden="true">→</span>
+              <dl><dt>Recovered plaintext</dt><dd id="demo-plaintext"></dd></dl>
+            </div>
+            <dl class="security-results">
+              <div><dt>Recovered keys</dt><dd id="demo-keys"></dd></div>
+              <div><dt>Attempts</dt><dd id="demo-attempts"></dd></div>
+              <div><dt>Execution time</dt><dd id="demo-time"></dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="limits-title">
+        <h2 id="limits-title">Security limitations</h2>
+        <div class="security-limits">
+          <details><summary>Small key space</summary><p>Three keys give just 15,625 combinations to try.</p></details>
+          <details><summary>Frequency patterns</summary><p>Letters shifted by the same key retain their frequency pattern.</p></details>
+          <details><summary>Known plaintext</summary><p>A matching plaintext and ciphertext letter reveals the shift at that position.</p></details>
+          <details><summary>Undetected edits</summary><p>The cipher cannot tell whether a message was changed.</p></details>
+        </div>
+      </section>
     </details>
   </main>
 </body>

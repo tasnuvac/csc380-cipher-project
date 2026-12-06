@@ -55,7 +55,7 @@ export function setEncryption(encryption = null) {
   } else if ((message.value.match(/[a-zA-Z]/g) || []).length < 3) {
     reason = "Include at least three English letters (A–Z), then encrypt.";
   } else if (!encryption) {
-    reason = "Click Encrypt for the current message and keys to enable the attack.";
+    reason = "Encrypt the current message first.";
   } else if (!encryption.receipt) {
     reason = "Encryption succeeded, but the server did not confirm it for the attack. Restart python3 app.py, reload this page, and encrypt again.";
   }
@@ -87,7 +87,7 @@ demoButton.addEventListener("click", async () => {
       throw new Error("Restart python3 app.py, reload the page, and encrypt again to use the updated attack.");
     }
     const percent = (demo.attempts / demo.total_combinations).toLocaleString(undefined, {
-      style: "percent", maximumFractionDigits: 4,
+      style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2,
     });
     recoveredText.textContent = demo.plaintext;
     document.querySelector("#demo-keys").textContent = demo.keys.join(", ");
@@ -95,7 +95,7 @@ demoButton.addEventListener("click", async () => {
       `${demo.attempts.toLocaleString()} of ${demo.total_combinations.toLocaleString()}`;
     document.querySelector("#demo-time").textContent = `${(demo.seconds * 1000).toFixed(2)} ms`;
     measurements.hidden = false;
-    conclusion.textContent = `Searching ${percent} of the key space recovered all three keys. With the original message available, this small key space makes guessing practical.`;
+    conclusion.textContent = `Keys recovered after searching ${percent} of the key space.`;
     conclusion.hidden = false;
   } catch (error) {
     if (latestEncryption !== encryption) return;

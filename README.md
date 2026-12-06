@@ -16,7 +16,7 @@ Run `python3 -m unittest -v` to run all project tests.
 
 ## Security analysis
 
-Encrypt your own message, open **Security Analysis**, and click **Run Brute-Force Attack**. Use exactly three keys and at least three English letters so every shift is represented. The panel shows the maximum attempts before the search, then reports the actual attempts, elapsed search time, and percentage of combinations tried. Changing the message or keys clears the previous result.
+Encrypt your own message, open **Security Analysis**, and click **Run Attack**. Use exactly three keys and at least three English letters so every shift is represented. The panel shows the maximum attempts before the search, then reports the actual attempts, elapsed search time, and percentage of combinations tried. Changing the message or keys clears the previous result.
 
 After updating the project while the server is running, stop it with Ctrl+C, run `python3 app.py` again, and reload the page. The server reads the web files on each request and loads the Python code at startup.
 

@@ -80,25 +80,26 @@
 
       <section aria-labelledby="demo-title">
         <header class="security-demo-header">
-          <div>
-            <h2 id="demo-title">Brute-force demo</h2>
-            <p class="hint">This demo guesses the encryption keys by trying possible combinations and comparing the decrypted result with the original message.</p>
-            <p class="hint">Maximum attempts for a full search: <strong id="demo-maximum">…</strong></p>
-          </div>
-          <button type="button" class="primary" id="run-security-demo" aria-describedby="demo-note" disabled>Run Brute-Force Attack</button>
+          <h2 id="demo-title">Brute-Force Attack</h2>
+          <p class="hint">Tries possible keys until the decrypted text matches the original message.</p>
+          <button type="button" class="primary" id="run-security-demo" aria-describedby="demo-note" disabled>Run Attack</button>
         </header>
+        <p class="hint security-context">
+          <span>Maximum attempts: <strong id="demo-maximum">…</strong></span>
+          <span>Your original message is the known plaintext.</span>
+        </p>
         <p class="hint" id="demo-note" role="status">Encrypt the current message first.</p>
         <p class="error" role="alert" id="demo-error"></p>
         <div aria-live="polite">
           <div id="demo-result" hidden>
             <div class="security-flow">
-              <dl><dt>Current ciphertext</dt><dd id="demo-ciphertext"></dd></dl>
+              <dl><dt>Ciphertext</dt><dd id="demo-ciphertext"></dd></dl>
               <span aria-hidden="true">→</span>
-              <dl><dt>Recovered plaintext</dt><dd id="demo-plaintext"></dd></dl>
+              <dl><dt>Recovered message</dt><dd id="demo-plaintext"></dd></dl>
             </div>
             <dl class="security-results" hidden>
               <div><dt>Recovered keys</dt><dd id="demo-keys"></dd></div>
-              <div><dt>Actual attempts</dt><dd id="demo-attempts"></dd></div>
+              <div><dt>Attempts</dt><dd id="demo-attempts"></dd></div>
               <div><dt>Search time</dt><dd id="demo-time"></dd></div>
             </dl>
             <p class="hint" id="demo-conclusion" hidden></p>

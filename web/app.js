@@ -103,7 +103,7 @@ form.addEventListener("submit", async (event) => {
     reuseResult.disabled = false;
     renderSteps(data.steps, "No letters were shifted.");
     if (operation === "encrypt" && revision === inputRevision) {
-      setEncryption({ plaintext, ciphertext: data.result, receipt: data.receipt });
+      setEncryption({ plaintext, ciphertext: data.result, key_count: keys.length, receipt: data.receipt });
     }
   } catch {
     showError("Could not reach the cipher server. Check that python3 app.py is running.");

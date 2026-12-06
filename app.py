@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from cipher import decrypt, encrypt
-from security_analysis import brute_force_demo, key_combinations, max_key_entropy
+from security_analysis import ATTACK_KEY_COUNTS, brute_force_demo, key_combinations, max_key_entropy
 
 
 WEB_DIR = Path(__file__).resolve().with_name("web")
@@ -22,10 +22,10 @@ OPERATIONS = {"encrypt": encrypt, "decrypt": decrypt}
 RECEIPT_SECRET = secrets.token_bytes(32)
 
 
-def encryption_receipt(plaintext, ciphertext):
+def encryption_receipt(plaintext, ciphertext, key_count):
     """Let the browser refer back to an eligible encryption without storing messages here."""
-    pair = json.dumps([plaintext, ciphertext]).encode()
-    return hmac.new(RECEIPT_SECRET, pair, "sha256").hexdigest()
+    payload = json.dumps([plaintext, ciphertext, key_count]).encode()
+    return hmac.new(RECEIPT_SECRET, payload, "sha256").hexdigest()
 
 
 def transform(data):
@@ -48,8 +48,9 @@ def transform(data):
 
     result, steps = OPERATIONS[operation](message, keys)
     response = {"result": result, "steps": steps}
-    if operation == "encrypt" and len(keys) == 3 and len(steps) >= 3:
-        response["receipt"] = encryption_receipt(message, result)
+    key_count = len(keys)
+    if operation == "encrypt" and key_count in ATTACK_KEY_COUNTS and len(steps) >= key_count:
+        response["receipt"] = encryption_receipt(message, result, key_count)
     return response
 
 
@@ -72,11 +73,13 @@ def run_demo(data):
     plaintext = data.get("plaintext")
     ciphertext = data.get("ciphertext")
     receipt = data.get("receipt")
+    key_count = data.get("key_count", 3)
     if not all(isinstance(value, str) for value in (plaintext, ciphertext, receipt)):
         raise ValueError("Encrypt the current message first.")
-    if not hmac.compare_digest(receipt.encode(), encryption_receipt(plaintext, ciphertext).encode()):
+    expected = encryption_receipt(plaintext, ciphertext, key_count)
+    if not hmac.compare_digest(receipt.encode(), expected.encode()):
         raise ValueError("Encrypt the current message again before running the demo.")
-    return brute_force_demo(plaintext, ciphertext)
+    return brute_force_demo(plaintext, ciphertext, key_count)
 
 
 JSON_ROUTES = {

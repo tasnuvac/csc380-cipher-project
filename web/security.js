@@ -37,7 +37,7 @@ async function updateStats() {
     // A newer add/remove click may have changed the count while this was loading.
     if (stats.key_count !== keyFields.childElementCount) return;
     combinations.textContent = stats.combinations;
-    maximum.textContent = stats.key_count === 3 ? stats.combinations : "Requires three keys";
+    maximum.textContent = stats.combinations;
   } catch {
     if (keys.length === keyFields.childElementCount) {
       statsError.textContent = "Could not load the key statistics. Reopen the panel to try again.";
@@ -49,11 +49,12 @@ panel.addEventListener("toggle", updateStats);
 new MutationObserver(updateStats).observe(keyFields, { childList: true });
 
 export function setEncryption(encryption = null) {
+  const keyCount = keyFields.childElementCount;
   let reason = "";
-  if (keyFields.childElementCount !== 3) {
-    reason = "Use exactly three keys, then encrypt again.";
-  } else if ((message.value.match(/[a-zA-Z]/g) || []).length < 3) {
-    reason = "Include at least three English letters (A–Z), then encrypt.";
+  if (keyCount > 4) {
+    reason = "With five or more keys, the search space is too large for an interactive attack.";
+  } else if ((message.value.match(/[a-zA-Z]/g) || []).length < keyCount) {
+    reason = `Include at least ${keyCount} English letters (A–Z), then encrypt.`;
   } else if (!encryption) {
     reason = "Encrypt the current message first.";
   } else if (!encryption.receipt) {

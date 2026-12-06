@@ -18,7 +18,8 @@ class TestSecurityAnalysis(unittest.TestCase):
             with self.subTest(count=count), self.assertRaises(ValueError):
                 key_combinations(count)
 
-    def test_recovery_requires_a_full_plaintext_match(self):
-        # AAA -> BCD fits shifts (1, 2, 3), but the fourth A must then become B.
-        with self.assertRaises(ValueError):
-            brute_force_demo("AAAA", "BCDX")
+    def test_recovery_checks_the_full_message_after_the_first_key_cycle(self):
+        # Both pairs match the first cycle, but the next A must encrypt to B.
+        for count, ciphertext in [(3, "BCDX"), (4, "BCDEX")]:
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "reproduced"):
+                brute_force_demo("A" * len(ciphertext), ciphertext, count)

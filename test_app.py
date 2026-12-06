@@ -38,16 +38,17 @@ class TestBackendIntegration(unittest.TestCase):
         finally:
             connection.close()
 
-    def test_transform_round_trip_returns_text_and_decryption_steps(self):
-        status, data = self.post(json.dumps(self.payload))
-        self.assertEqual(status, 200)
-        self.assertEqual(data["result"], " B-b!")
-
-        request = dict(self.payload, operation="decrypt", message=data["result"])
+    def test_five_key_round_trip_returns_text_and_decryption_steps(self):
+        request = dict(self.payload, message=" Z-a!BcDe", keys=[" 2 ", "1", "5", "3", "4"])
         status, data = self.post(json.dumps(request))
         self.assertEqual(status, 200)
-        self.assertEqual(data["result"], self.payload["message"])
-        self.assertEqual(len(data["steps"]), 2)
+        self.assertEqual(data["result"], " B-b!GfHg")
+
+        decryption = dict(request, operation="decrypt", message=data["result"])
+        status, data = self.post(json.dumps(decryption))
+        self.assertEqual(status, 200)
+        self.assertEqual(data["result"], request["message"])
+        self.assertEqual(len(data["steps"]), 6)
         self.assertEqual(data["steps"][0], {
             "number": 1, "input": "B", "key": 2,
             "formula": "(1 - 2) mod 26 = 25", "output": "Z",
@@ -89,7 +90,8 @@ class TestBackendIntegration(unittest.TestCase):
         self.assertTrue(data["error"])
 
     def test_stats_return_the_exact_combination_count_as_text(self):
-        for count, combinations in [(3, "15,625"), (12, "59,604,644,775,390,625")]:
+        cases = [(3, "15,625"), (4, "390,625"), (5, "9,765,625"), (12, "59,604,644,775,390,625")]
+        for count, combinations in cases:
             with self.subTest(count=count):
                 body = json.dumps({"keys": [""] * count})
                 status, data = self.post(body, path="/api/security/stats")
@@ -109,6 +111,8 @@ class TestBackendIntegration(unittest.TestCase):
             ("A!b Z", [1, 1, 1], 1),
             ("Park at 9!", [2, 1, 3], 628),
             (" éZ!a\nBz ", [25, 25, 25], 15_625),
+            (" éZ!a\nBz ", [1, 1, 1, 1], 1),
+            ("Park at 9!", [2, 1, 3, 4], 15_679),
         ]
         for message, keys, attempts in cases:
             with self.subTest(keys=keys):
@@ -119,6 +123,7 @@ class TestBackendIntegration(unittest.TestCase):
                 pair = {
                     "plaintext": message,
                     "ciphertext": encrypted["result"],
+                    "key_count": len(keys),
                     "receipt": encrypted["receipt"],
                 }
                 status, recovered = self.post(json.dumps(pair), path="/api/security/demo")
@@ -126,24 +131,29 @@ class TestBackendIntegration(unittest.TestCase):
                 self.assertEqual(recovered["plaintext"], message)
                 self.assertEqual(recovered["keys"], keys)
                 self.assertEqual(recovered["attempts"], attempts)
-                self.assertEqual(recovered["total_combinations"], 15_625)
+                self.assertEqual(recovered["total_combinations"], 25 ** len(keys))
                 self.assertGreater(recovered["seconds"], 0)
 
     def test_ineligible_transforms_do_not_issue_a_demo_receipt(self):
-        for changes in [{"message": "éZ-9a"}, {"keys": ["1"] * 4}, {"operation": "decrypt"}]:
+        for changes in [
+            {"message": "éZ-9a"},
+            {"message": "é-A!b C", "keys": ["1"] * 4},
+            {"message": "ABCDE", "keys": ["1"] * 5},
+            {"operation": "decrypt"},
+        ]:
             with self.subTest(changes=changes):
                 request = {**self.payload, "message": "aBc", **changes}
                 status, data = self.post(json.dumps(request))
                 self.assertEqual(status, 200)
                 self.assertNotIn("receipt", data)
 
-    def test_demo_rejects_a_missing_receipt_or_changed_ciphertext(self):
-        message = "aBc"
+    def test_demo_requires_a_receipt_for_the_same_ciphertext_and_key_count(self):
+        message = "aBcD"
         status, data = self.post(json.dumps(dict(self.payload, message=message)))
         self.assertEqual(status, 200)
-        for ciphertext, receipt in [(data["result"], None), ("edited", data["receipt"])]:
-            with self.subTest(ciphertext=ciphertext):
-                pair = {"plaintext": message, "ciphertext": ciphertext, "receipt": receipt}
-                status, error = self.post(json.dumps(pair), path="/api/security/demo")
+        pair = {"plaintext": message, "ciphertext": data["result"], "receipt": data["receipt"]}
+        for changes in [{"receipt": None}, {"ciphertext": "edited"}, {"key_count": 4}, {"key_count": 5}]:
+            with self.subTest(changes=changes):
+                status, error = self.post(json.dumps({**pair, **changes}), path="/api/security/demo")
                 self.assertEqual(status, 400)
                 self.assertTrue(error["error"])

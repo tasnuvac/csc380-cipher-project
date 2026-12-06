@@ -16,13 +16,13 @@ Run `python3 -m unittest -v` to run all project tests.
 
 ## Security analysis
 
-Encrypt your own message, open **Security Analysis**, and click **Run Attack**. Use exactly three keys and at least three English letters so every shift is represented. The panel shows the maximum attempts before the search, then reports the actual attempts, elapsed search time, and percentage of combinations tried. Changing the message or keys clears the previous result.
+Encrypt your own message, open **Security Analysis**, and click **Run Attack**. Use three or four keys and include at least one English letter per key. The panel shows the maximum attempts before the search, then reports the actual attempts, elapsed search time, and percentage of combinations tried. Changing the message or keys clears the previous result. Encryption and decryption also accept five or more keys. At those lengths the search space is too large for the interactive attack.
 
 After updating the project while the server is running, stop it with Ctrl+C, run `python3 app.py` again, and reload the page. The server reads the web files on each request and loads the Python code at startup.
 
-For a terminal demonstration, run `python3 security_analysis.py` and enter a message and three shifts.
+For a terminal demonstration, run `python3 security_analysis.py` and enter a message and three or four shifts.
 
-- **Brute force.** Each of the `n` key positions has 25 choices, giving `25 ** n` ordered sequences. Three independent, uniformly random shifts give 15,625 possibilities and at most 13.93 bits of entropy. The demo tries triples from `(1, 1, 1)` to `(25, 25, 25)`. It checks three letters to rule out wrong guesses quickly, then decrypts the entire ciphertext and compares it with the original message. The reported time measures the search on the server.
+- **Brute force.** Each of the `n` key positions has 25 choices, giving `25 ** n` ordered sequences. Three keys give 15,625 possible sequences and four give 390,625. The demo tries sequences in order, checking the first English letter for each key position. When those letters match, it decrypts the entire ciphertext and compares it with the original message. The reported time measures the search on the server.
 - **Repeating shifts and frequency analysis.** With keys `(3, 7, 12)`, `AAA AAA AAA` becomes `DHM DHM DHM`. Spaces stay in place and each group starts at the same key position. With a three-key period, letters 1, 4, 7, and so on all use one shift. Given enough English text, the letter frequencies in each such group can be compared with English frequencies to estimate its shift.
 - **Known plaintext.** With `A = 0`, each aligned pair of letters gives its shift directly as `(ciphertext position - plaintext position) % 26`. For example, `H` becoming `K` gives `(10 - 7) % 26 = 3`. The demo uses enumeration so you can see how many guesses it takes.
 - **Limits for modern encryption.** Every message starts at the first shift. Reusing the keys exposes matching prefixes, and the ciphertext preserves spaces, punctuation, and case. There is also no authentication to detect changes to a message. The teaching interface's step table explicitly shows both letters and the shift, so sharing that table reveals the transformation directly.

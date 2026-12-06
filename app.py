@@ -1,10 +1,14 @@
 """Serve the browser interface and run the group's cipher locally."""
 
 import json
+from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from cipher import decrypt, encrypt
+from security_analysis import (
+    SAMPLE_CIPHERTEXT, SAMPLE_PLAINTEXT, brute_force_demo, key_combinations, max_key_entropy,
+)
 
 
 WEB_DIR = Path(__file__).resolve().with_name("web")
@@ -12,6 +16,7 @@ ASSETS = {
     "/": ("index.html", "text/html"),
     "/styles.css": ("styles.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),
+    "/security.js": ("security.js", "text/javascript"),
 }
 OPERATIONS = {"encrypt": encrypt, "decrypt": decrypt}
 
@@ -38,6 +43,22 @@ def transform(data):
     return {"result": result, "steps": steps}
 
 
+def security_stats(data):
+    if not isinstance(data, dict) or not isinstance(data.get("keys"), list):
+        raise ValueError("Send the list of key fields.")
+    count = len(data["keys"])
+    # Send the exact count as text, even when it exceeds JavaScript's integer precision.
+    combinations = Decimal(key_combinations(count))
+    return {
+        "key_count": count,
+        "combinations": f"{combinations:,f}",
+        "entropy_bits": max_key_entropy(count),
+    }
+
+
+JSON_ROUTES = {"/api/transform": transform, "/api/security/stats": security_stats}
+
+
 class CipherHandler(BaseHTTPRequestHandler):
     def send_content(self, status, content_type, body):
         self.send_response(status)
@@ -59,7 +80,16 @@ class CipherHandler(BaseHTTPRequestHandler):
         self.send_content(200, content_type, (WEB_DIR / filename).read_bytes())
 
     def do_POST(self):
-        if self.path != "/api/transform":
+        if self.path == "/api/security/demo":
+            keys, attempts, seconds = brute_force_demo()
+            self.send_json(200, {
+                "plaintext": SAMPLE_PLAINTEXT, "ciphertext": SAMPLE_CIPHERTEXT,
+                "keys": keys, "attempts": attempts, "seconds": seconds,
+            })
+            return
+
+        handler = JSON_ROUTES.get(self.path)
+        if handler is None:
             self.send_error(404)
             return
         if self.headers.get_content_type() != "application/json":
@@ -76,7 +106,7 @@ class CipherHandler(BaseHTTPRequestHandler):
             return
 
         try:
-            result = transform(data)
+            result = handler(data)
         except ValueError as error:
             self.send_json(400, {"error": str(error)})
         else:

@@ -29,10 +29,10 @@ class TestCipherAPI(unittest.TestCase):
             "keys": [" 2 ", "1", "5"],
         }
 
-    def post(self, body, content_type="application/json"):
+    def post(self, body, content_type="application/json", path="/api/transform"):
         connection = HTTPConnection(*self.server.server_address, timeout=5)
         try:
-            connection.request("POST", "/api/transform", body, {"Content-Type": content_type})
+            connection.request("POST", path, body, {"Content-Type": content_type})
             response = connection.getresponse()
             return response.status, json.load(response)
         finally:
@@ -90,3 +90,34 @@ class TestCipherAPI(unittest.TestCase):
                 status, data = self.post(body, content_type)
                 self.assertEqual(status, expected_status)
                 self.assertTrue(data["error"])
+
+    def test_security_stats_follow_key_count(self):
+        cases = [
+            (3, "15,625", 13.93),
+            (4, "390,625", 18.58),
+            (12, "59,604,644,775,390,625", 55.73),
+        ]
+        for count, combinations, bits in cases:
+            with self.subTest(count=count):
+                body = json.dumps({"keys": [""] * count})
+                status, data = self.post(body, path="/api/security/stats")
+                self.assertEqual(status, 200)
+                self.assertEqual(data["key_count"], count)
+                self.assertEqual(data["combinations"], combinations)
+                self.assertAlmostEqual(data["entropy_bits"], bits, places=2)
+
+    def test_security_stats_require_key_fields(self):
+        for payload in [{}, {"keys": ["1", "2"]}]:
+            with self.subTest(payload=payload):
+                status, data = self.post(json.dumps(payload), path="/api/security/stats")
+                self.assertEqual(status, 400)
+                self.assertTrue(data["error"])
+
+    def test_security_demo_returns_sample_and_measurement(self):
+        status, data = self.post(None, path="/api/security/demo")
+        self.assertEqual(status, 200)
+        self.assertEqual(data["plaintext"], "HELLO")
+        self.assertEqual(data["ciphertext"], "KLXOV")
+        self.assertEqual(data["keys"], [3, 7, 12])
+        self.assertEqual(data["attempts"], 1_412)
+        self.assertGreater(data["seconds"], 0)

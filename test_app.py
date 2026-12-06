@@ -7,7 +7,7 @@ from threading import Thread
 from app import CipherHandler
 
 
-class TestCipherAPI(unittest.TestCase):
+class TestBackendIntegration(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
@@ -38,7 +38,7 @@ class TestCipherAPI(unittest.TestCase):
         finally:
             connection.close()
 
-    def test_encrypt_then_decrypt(self):
+    def test_transform_round_trip_returns_text_and_decryption_steps(self):
         status, data = self.post(json.dumps(self.payload))
         self.assertEqual(status, 200)
         self.assertEqual(data["result"], " B-b!")
@@ -53,13 +53,13 @@ class TestCipherAPI(unittest.TestCase):
             "formula": "(1 - 2) mod 26 = 25", "output": "Z",
         })
 
-    def test_message_without_english_letters(self):
+    def test_transform_accepts_a_message_without_english_letters(self):
         request = dict(self.payload, message="é! 42")
         status, data = self.post(json.dumps(request))
         self.assertEqual(status, 200)
         self.assertEqual(data, {"result": "é! 42", "steps": []})
 
-    def test_invalid_cipher_inputs(self):
+    def test_invalid_transform_fields_return_400_with_a_hint(self):
         cases = [
             ("operation", "reverse", "Encrypt or Decrypt"),
             ("message", " \n\t", "message"),
@@ -76,20 +76,19 @@ class TestCipherAPI(unittest.TestCase):
                 self.assertEqual(status, 400)
                 self.assertIn(hint, data["error"])
 
-    def test_invalid_request_body(self):
-        cases = [
-            ("{", "application/json", 400),
-            ("", "application/json", 400),
-            ("[]", "application/json", 400),
-            (json.dumps(self.payload), "text/plain", 415),
-        ]
-        for body, content_type, expected_status in cases:
-            with self.subTest(body=body, content_type=content_type):
-                status, data = self.post(body, content_type)
-                self.assertEqual(status, expected_status)
+    def test_missing_malformed_or_non_object_json_returns_400(self):
+        for body in ("", "{", "[]"):
+            with self.subTest(body=body):
+                status, data = self.post(body)
+                self.assertEqual(status, 400)
                 self.assertTrue(data["error"])
 
-    def test_security_stats_follow_key_count(self):
+    def test_unsupported_content_type_returns_415(self):
+        status, data = self.post(json.dumps(self.payload), content_type="text/plain")
+        self.assertEqual(status, 415)
+        self.assertTrue(data["error"])
+
+    def test_stats_return_the_exact_combination_count_as_text(self):
         for count, combinations in [(3, "15,625"), (12, "59,604,644,775,390,625")]:
             with self.subTest(count=count):
                 body = json.dumps({"keys": [""] * count})
@@ -98,22 +97,25 @@ class TestCipherAPI(unittest.TestCase):
                 self.assertEqual(data["key_count"], count)
                 self.assertEqual(data["combinations"], combinations)
 
-    def test_security_stats_require_key_fields(self):
+    def test_stats_reject_missing_or_too_few_key_fields(self):
         for payload in [{}, {"keys": ["1", "2"]}]:
             with self.subTest(payload=payload):
                 status, data = self.post(json.dumps(payload), path="/api/security/stats")
                 self.assertEqual(status, 400)
                 self.assertTrue(data["error"])
 
-    def test_demo_recovers_keys_from_a_successful_encryption(self):
+    def test_demo_returns_the_recovered_message_keys_attempts_and_time(self):
         for keys, attempts in [([1, 1, 1], 1), ([25, 25, 25], 15_625)]:
             with self.subTest(keys=keys):
                 message = " éZ!a\nBz "
                 request = dict(self.payload, message=message, keys=[str(k) for k in keys])
                 status, encrypted = self.post(json.dumps(request))
                 self.assertEqual(status, 200)
-                pair = {"plaintext": message, "ciphertext": encrypted["result"],
-                        "receipt": encrypted["receipt"]}
+                pair = {
+                    "plaintext": message,
+                    "ciphertext": encrypted["result"],
+                    "receipt": encrypted["receipt"],
+                }
                 status, recovered = self.post(json.dumps(pair), path="/api/security/demo")
                 self.assertEqual(status, 200)
                 self.assertEqual(recovered["plaintext"], message)
@@ -121,7 +123,7 @@ class TestCipherAPI(unittest.TestCase):
                 self.assertEqual(recovered["attempts"], attempts)
                 self.assertGreater(recovered["seconds"], 0)
 
-    def test_demo_requires_an_eligible_encryption(self):
+    def test_ineligible_transforms_do_not_issue_a_demo_receipt(self):
         for changes in [{"message": "éZ-9a"}, {"keys": ["1"] * 4}, {"operation": "decrypt"}]:
             with self.subTest(changes=changes):
                 request = {**self.payload, "message": "aBc", **changes}
@@ -129,11 +131,13 @@ class TestCipherAPI(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertNotIn("receipt", data)
 
-        status, data = self.post(json.dumps(dict(self.payload, message="aBc")))
+    def test_demo_rejects_a_missing_receipt_or_changed_ciphertext(self):
+        message = "aBc"
+        status, data = self.post(json.dumps(dict(self.payload, message=message)))
         self.assertEqual(status, 200)
-        for receipt in [None, data["receipt"]]:
-            with self.subTest(receipt=receipt):
-                pair = {"plaintext": "aBc", "ciphertext": "edited", "receipt": receipt}
+        for ciphertext, receipt in [(data["result"], None), ("edited", data["receipt"])]:
+            with self.subTest(ciphertext=ciphertext):
+                pair = {"plaintext": message, "ciphertext": ciphertext, "receipt": receipt}
                 status, error = self.post(json.dumps(pair), path="/api/security/demo")
                 self.assertEqual(status, 400)
                 self.assertTrue(error["error"])

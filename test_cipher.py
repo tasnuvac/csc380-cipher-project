@@ -24,6 +24,20 @@ class TestEncryptDecrypt(unittest.TestCase):
             cipher_text, _ = encrypt(text, KEYS)
             self.assertEqual(decrypt(cipher_text, KEYS)[0], text)
 
+    def test_wraparound_with_mixed_text_and_boundary_keys(self):
+        keys = [1, 25, 2]
+        plain = " z-Aé9y!\nZ "
+        # Only z, A, y, Z take shifts: +1, +25, +2, +1.
+        encoded = " a-Zé9a!\nA "
+        self.assertEqual(encrypt(plain, keys)[0], encoded)
+        self.assertEqual(decrypt(encoded, keys)[0], plain)
+
+    def test_long_multiline_round_trip(self):
+        plain = "Meet me at 9.\n" * 300
+        encoded, steps = encrypt(plain, KEYS)
+        self.assertEqual(len(steps), 8 * 300)
+        self.assertEqual(decrypt(encoded, KEYS)[0], plain)
+
     def test_wrap_around_z(self):
         # Z is position 25; 25 + 3 = 28 -> 28 mod 26 = 2 -> C
         self.assertEqual(encrypt("Z", KEYS)[0], "C")

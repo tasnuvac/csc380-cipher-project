@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from cipher import decrypt, encrypt
-from security_analysis import ATTACK_KEY_COUNTS, brute_force_demo, key_combinations, max_key_entropy
+from security_analysis import ATTACK_KEY_COUNTS, brute_force_demo, key_combinations, letters_needed, max_key_entropy
 
 
 WEB_DIR = Path(__file__).resolve().with_name("web")
@@ -22,9 +22,9 @@ OPERATIONS = {"encrypt": encrypt, "decrypt": decrypt}
 RECEIPT_SECRET = secrets.token_bytes(32)
 
 
-def encryption_receipt(plaintext, ciphertext, key_count):
+def encryption_receipt(plaintext, ciphertext, key_count, sequence=None):
     """Let the browser refer back to an eligible encryption without storing messages here."""
-    payload = json.dumps([plaintext, ciphertext, key_count]).encode()
+    payload = json.dumps([plaintext, ciphertext, key_count, sequence]).encode()
     return hmac.new(RECEIPT_SECRET, payload, "sha256").hexdigest()
 
 
@@ -35,6 +35,7 @@ def transform(data):
     operation = data.get("operation")
     message = data.get("message")
     keys = data.get("keys")
+    sequence = data.get("sequence")  # optional, e.g. [1, 3, 2, 2, 3, 1]
 
     if not isinstance(operation, str) or operation not in OPERATIONS:
         raise ValueError("Choose Encrypt or Decrypt.")
@@ -46,11 +47,15 @@ def transform(data):
         if not key.strip():
             raise ValueError(f"Enter a value for Key {number}.")
 
-    result, steps = OPERATIONS[operation](message, keys)
+    if sequence is not None and not isinstance(sequence, list):
+        raise ValueError("Send the sequence as a list of key numbers.")
+
+    result, steps = OPERATIONS[operation](message, keys, sequence)
     response = {"result": result, "steps": steps}
     key_count = len(keys)
-    if operation == "encrypt" and key_count in ATTACK_KEY_COUNTS and len(steps) >= key_count:
-        response["receipt"] = encryption_receipt(message, result, key_count)
+    if (operation == "encrypt" and key_count in ATTACK_KEY_COUNTS
+            and len(steps) >= letters_needed(key_count, sequence)):
+        response["receipt"] = encryption_receipt(message, result, key_count, sequence)
     return response
 
 
@@ -74,12 +79,13 @@ def run_demo(data):
     ciphertext = data.get("ciphertext")
     receipt = data.get("receipt")
     key_count = data.get("key_count", 3)
+    sequence = data.get("sequence")
     if not all(isinstance(value, str) for value in (plaintext, ciphertext, receipt)):
         raise ValueError("Encrypt the current message first.")
-    expected = encryption_receipt(plaintext, ciphertext, key_count)
+    expected = encryption_receipt(plaintext, ciphertext, key_count, sequence)
     if not hmac.compare_digest(receipt.encode(), expected.encode()):
         raise ValueError("Encrypt the current message again before running the demo.")
-    return brute_force_demo(plaintext, ciphertext, key_count)
+    return brute_force_demo(plaintext, ciphertext, key_count, sequence)
 
 
 JSON_ROUTES = {

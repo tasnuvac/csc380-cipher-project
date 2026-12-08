@@ -4,7 +4,7 @@ from itertools import islice, product
 from math import log2
 from time import perf_counter
 
-from cipher import ALPHABET_SIZE, MAX_SHIFT, MIN_KEYS, MIN_SHIFT, decrypt, encrypt, parse_keys
+from cipher import ALPHABET_SIZE, MAX_SHIFT, MIN_KEYS, MIN_SHIFT, decrypt, encrypt, parse_keys, validate_sequence
 
 
 ATTACK_KEY_COUNTS = (3, 4, 5)
@@ -23,30 +23,50 @@ def max_key_entropy(key_count):
     return log2(key_combinations(key_count))
 
 
+def letters_needed(key_count, sequence=None):
+    """How many letters it takes before every key has been used once.
+
+    Keys in order -> key_count. Sequence [1, 1, 3, 2] -> 4 letters.
+    """
+    order = validate_sequence(sequence, key_count)
+    seen = set()
+    for position, number in enumerate(order, start=1):
+        seen.add(number)
+        if len(seen) == key_count:
+            return position
+    return len(order)
+
+
 def first_letters(text, count):
     letters = (ch for ch in text if ch.isascii() and ch.isalpha())
     return "".join(islice(letters, count))
 
 
-def brute_force_demo(plaintext, ciphertext, key_count=3):
-    """Try each key sequence until the full decryption matches the known text."""
+def brute_force_demo(plaintext, ciphertext, key_count=3, sequence=None):
+    """Try each set of keys until the full decryption matches the known text.
+
+    The attacker is assumed to know the sequence (like knowing the algorithm)
+    and only has to guess the key values.
+    """
     if not isinstance(key_count, int) or key_count not in ATTACK_KEY_COUNTS:
         raise ValueError("Use three to five keys for the interactive attack.")
     start = perf_counter()
-    known_letters = first_letters(plaintext, key_count)
-    encrypted_letters = first_letters(ciphertext, key_count)
-    if len(known_letters) < key_count or len(encrypted_letters) < key_count:
-        raise ValueError(f"Use at least {key_count} English letters (A–Z).")
+    needed = letters_needed(key_count, sequence)
+    known_letters = first_letters(plaintext, needed)
+    encrypted_letters = first_letters(ciphertext, needed)
+    if len(known_letters) < needed or len(encrypted_letters) < needed:
+        raise ValueError(f"Use at least {needed} English letters (A–Z).")
 
     shifts = range(MIN_SHIFT, MAX_SHIFT + 1)
+    first_key = validate_sequence(sequence, key_count)[0] - 1
     first_cipher = ord(encrypted_letters[0].upper()) - ord("A")
     first_plain = ord(known_letters[0].upper()) - ord("A")
     for attempts, candidate in enumerate(product(shifts, repeat=key_count), start=1):
         # Reject a wrong first letter before building a decryption step table.
-        if (first_cipher - candidate[0]) % ALPHABET_SIZE != first_plain:
+        if (first_cipher - candidate[first_key]) % ALPHABET_SIZE != first_plain:
             continue
-        if decrypt(encrypted_letters, candidate)[0] == known_letters:
-            recovered, _ = decrypt(ciphertext, candidate)
+        if decrypt(encrypted_letters, candidate, sequence)[0] == known_letters:
+            recovered, _ = decrypt(ciphertext, candidate, sequence)
             if recovered == plaintext:
                 return {
                     "seconds": perf_counter() - start,

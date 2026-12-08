@@ -65,6 +65,36 @@ def validate_keys(keys):
     return clean
 
 
+def validate_sequence(sequence, key_count):
+    """Check the sequence and return it as a clean list of key numbers.
+
+    Example with 3 keys: ["1", "3", "2"] -> [1, 3, 2]
+    None means "use the keys in order", so it returns [1, 2, ..., key_count].
+    """
+    if sequence is None:
+        return list(range(1, key_count + 1))
+    if not isinstance(sequence, (list, tuple)) or len(sequence) == 0:
+        raise ValueError("Add at least one key to the sequence.")
+
+    clean = []
+    for item in sequence:
+        try:
+            number = int(str(item).strip())
+        except ValueError:
+            raise ValueError(f"Sequence item '{item}' is not a key number.")
+        if not 1 <= number <= key_count:
+            raise ValueError(
+                f"The sequence uses C{number}, but there are only {key_count} keys."
+            )
+        clean.append(number)
+
+    missing = [n for n in range(1, key_count + 1) if n not in clean]
+    if missing:
+        names = ", ".join(f"C{n}" for n in missing)
+        raise ValueError(f"Add {names} to the sequence so every key is used.")
+    return clean
+
+
 def parse_keys(raw):
     """Turn text like "3, 7 12" into [3, 7, 12].
 
@@ -79,9 +109,10 @@ def _is_letter(ch):
     return ch.isascii() and ch.isalpha()
 
 
-def _transform(text, keys, direction):
+def _transform(text, keys, direction, sequence=None):
     """Shared engine. direction = +1 to encrypt, -1 to decrypt."""
     keys = validate_keys(keys)
+    order = validate_sequence(sequence, len(keys))
     sign = "+" if direction == 1 else "-"
 
     out_chars = []
@@ -90,7 +121,8 @@ def _transform(text, keys, direction):
 
     for ch in text:
         if _is_letter(ch):
-            key = keys[letter_count % len(keys)]
+            # The sequence picks which key this letter uses, then repeats
+            key = keys[order[letter_count % len(order)] - 1]
             base = ord("A") if ch.isupper() else ord("a")
             in_pos = ord(ch) - base
             # Python's % always returns 0..25, even when (in_pos - key) is
@@ -113,24 +145,26 @@ def _transform(text, keys, direction):
     return "".join(out_chars), steps
 
 
-def encrypt(text, keys):
+def encrypt(text, keys, sequence=None):
     """Encrypt text. Returns (cipher_text, steps)."""
-    return _transform(text, keys, +1)
+    return _transform(text, keys, +1, sequence)
 
 
-def decrypt(text, keys):
+def decrypt(text, keys, sequence=None):
     """Decrypt text. Returns (plain_text, steps)."""
-    return _transform(text, keys, -1)
+    return _transform(text, keys, -1, sequence)
 
 
-def key_sequence(text, keys):
+def key_sequence(text, keys, sequence=None):
     """The list of keys applied to the letters of `text`, in order.
 
     key_sequence("HELLO", [3, 7, 12]) -> [3, 7, 12, 3, 7]
+    key_sequence("HELLO", [3, 7, 12], [1, 3, 2]) -> [3, 12, 7, 3, 12]
     """
     keys = validate_keys(keys)
+    order = validate_sequence(sequence, len(keys))
     letters = sum(1 for ch in text if _is_letter(ch))
-    return [keys[i % len(keys)] for i in range(letters)]
+    return [keys[order[i % len(order)] - 1] for i in range(letters)]
 
 
 if __name__ == "__main__":
@@ -150,3 +184,8 @@ if __name__ == "__main__":
 
     plain_text, _ = decrypt(cipher_text, demo_keys)
     print(f"\nDecrypted:   {plain_text}")
+
+    # Same keys with a custom sequence: C1 C3 C2 C2 C3 C1
+    demo_sequence = [1, 3, 2, 2, 3, 1]
+    cipher_text, _ = encrypt("MEET ME AT NOON", [4, 9, 15], demo_sequence)
+    print(f"\nSequence C1C3C2C2C3C1 with keys [4, 9, 15]: MEET ME AT NOON -> {cipher_text}")

@@ -48,13 +48,25 @@ async function updateStats() {
 panel.addEventListener("toggle", updateStats);
 new MutationObserver(updateStats).observe(keyFields, { childList: true });
 
-export function setEncryption(encryption = null) {
+// How many letters it takes before every key in the sequence has been used once
+function lettersNeeded(keyCount, sequence) {
+  if (!sequence || !sequence.length) return keyCount;
+  const seen = new Set();
+  for (let i = 0; i < sequence.length; i++) {
+    seen.add(sequence[i]);
+    if (seen.size === keyCount) return i + 1;
+  }
+  return sequence.length;
+}
+
+export function setEncryption(encryption = null, sequence = null) {
   const keyCount = keyFields.childElementCount;
+  const needed = lettersNeeded(keyCount, sequence);
   let reason = "";
   if (keyCount > 5) {
     reason = "With six or more keys, the search space is too large for an interactive attack.";
-  } else if ((message.value.match(/[a-zA-Z]/g) || []).length < keyCount) {
-    reason = `Include at least ${keyCount} English letters (A–Z), then encrypt.`;
+  } else if ((message.value.match(/[a-zA-Z]/g) || []).length < needed) {
+    reason = `Include at least ${needed} English letters (A–Z), then encrypt.`;
   } else if (!encryption) {
     reason = "Encrypt the current message first.";
   } else if (!encryption.receipt) {

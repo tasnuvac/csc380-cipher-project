@@ -11,65 +11,93 @@
   <main>
     <header class="page-header">
       <h1>Substitution Cipher</h1>
-      <p>Encrypt and decrypt messages with a repeating sequence of alphabet shifts.</p>
+      <p>Encrypt and decrypt messages using at least three shifted alphabets (keys) and a sequence that decides which key each letter uses.</p>
     </header>
 
-    <div class="workspace">
-      <form class="panel" id="cipher-form" aria-label="Cipher input">
-        <label class="field-title" for="message">Message</label>
-        <textarea id="message" rows="2" spellcheck="false" placeholder="Enter text to encrypt or decrypt">HELLO</textarea>
+    <div class="layout">
+      <!-- LEFT: keys and sequence -->
+      <div class="column">
+        <section class="panel" aria-labelledby="keys-title">
+          <h2 id="keys-title">Keys</h2>
+          <p class="hint">How many places each alphabet shifts (1 to 25). You can use 3 or more keys.</p>
+          <div class="keys" id="key-fields"></div>
+          <button type="button" id="add-key">+ Add key</button>
+        </section>
 
-        <fieldset>
-          <legend>Shift keys</legend>
-          <p class="hint" id="key-hint">Enter at least three whole numbers from 1 to 25.</p>
-          <div class="key-fields" id="key-fields" aria-describedby="key-hint">
-            <label>Key 1 <input type="text" inputmode="numeric" class="key-input" value="3"></label>
-            <label>Key 2 <input type="text" inputmode="numeric" class="key-input" value="7"></label>
-            <label>Key 3 <input type="text" inputmode="numeric" class="key-input" value="12"></label>
+        <section class="panel" aria-labelledby="sequence-title">
+          <h2 id="sequence-title">Sequence</h2>
+          <p class="hint" id="sequence-hint">The order the keys are used in. It repeats until every letter is covered, and every key has to be used at least once.</p>
+          <div class="sequence-chips" id="sequence-chips" aria-describedby="sequence-hint"></div>
+          <p class="hint small-label">Add to sequence:</p>
+          <div class="sequence-buttons">
+            <span class="sequence-add" id="sequence-add"></span>
+            <button type="button" id="sequence-clear">Clear</button>
           </div>
-        </fieldset>
+        </section>
+      </div>
 
-        <div class="form-actions">
-          <div class="key-actions">
-            <button type="button" class="text-button" id="add-key">+ Add key</button>
-            <button type="button" class="text-button" id="remove-key" hidden>Remove last key</button>
-          </div>
-          <div class="action-row">
-            <button type="submit" class="primary" value="encrypt">Encrypt</button>
-            <button type="submit" value="decrypt">Decrypt</button>
+      <!-- RIGHT: message and working -->
+      <div class="column">
+      <section class="panel main-panel" aria-label="Message">
+        <div class="mode-row">
+          <h2>Message</h2>
+          <div class="toggle" role="group" aria-label="Mode">
+            <button type="button" id="mode-encrypt" aria-pressed="true">Encrypt</button>
+            <button type="button" id="mode-decrypt" aria-pressed="false">Decrypt</button>
           </div>
         </div>
-        <p id="error" class="error" role="alert" aria-atomic="true"></p>
-      </form>
 
-      <section class="panel" aria-labelledby="result-label">
-        <label class="field-title" for="result" id="result-label" aria-live="polite">Result</label>
-        <textarea id="result" rows="2" readonly placeholder="Your result will appear here"></textarea>
-        <button type="button" id="reuse-result" disabled>Use output as input</button>
+        <label class="box-label" id="input-label" for="message">Plaintext</label>
+        <textarea id="message" rows="2" spellcheck="false" placeholder="Type a message">HELLO</textarea>
+
+        <span class="box-label output-label" id="output-label">Ciphertext</span>
+        <div class="result-box" id="result" aria-live="polite" aria-labelledby="output-label"></div>
+        <p id="error" class="error" role="alert"></p>
+        <p class="hint summary" id="result-summary"></p>
       </section>
+
+        <section class="panel main-panel working" aria-label="How each letter was changed">
+          <div class="tabs" role="tablist">
+            <button type="button" class="tab active" role="tab" aria-selected="true" data-tab="tab-alphabets">Key Alphabets</button>
+            <button type="button" class="tab" role="tab" aria-selected="false" data-tab="tab-steps">Step-by-Step Working</button>
+          </div>
+
+          <!-- shows the current letter in both the message and the result -->
+          <div class="tracker" id="tracker" aria-live="polite"></div>
+
+          <div class="tab-panel" id="tab-alphabets" role="tabpanel">
+            <p class="hint center">The highlighted column shows the current letter and which key is being used.</p>
+            <div class="alphabet-scroll" id="alphabet-strips"></div>
+          </div>
+
+          <div class="tab-panel" id="tab-steps" role="tabpanel" hidden>
+            <p class="hint">Keys follow the sequence. Only letters A–Z advance the sequence. Click a row to jump to that letter.</p>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Step-by-step working">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Letter #</th>
+                    <th scope="col">Input</th>
+                    <th scope="col">Key</th>
+                    <th scope="col">Calculation</th>
+                    <th scope="col">Output</th>
+                  </tr>
+                </thead>
+                <tbody id="steps-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="step-controls">
+            <button type="button" id="step-prev">← Prev</button>
+            <p class="step-info" id="step-info"></p>
+            <button type="button" id="step-next">Next →</button>
+          </div>
+        </section>
+      </div>
     </div>
 
-    <section class="panel steps" aria-labelledby="steps-title">
-      <h2 id="steps-title">Step-by-step key sequence</h2>
-      <p class="hint">Keys repeat in order. Only letters A–Z advance the sequence.</p>
-      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="steps-title">
-        <table aria-labelledby="steps-title">
-          <thead>
-            <tr>
-              <th scope="col">Letter #</th>
-              <th scope="col">Input</th>
-              <th scope="col">Key</th>
-              <th scope="col">Calculation</th>
-              <th scope="col">Output</th>
-            </tr>
-          </thead>
-          <tbody id="steps-body">
-            <tr><td colspan="5" class="table-note">Run Encrypt or Decrypt to see each step.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
+    <!-- BOTTOM: security analysis -->
     <details class="panel security" id="security-panel">
       <summary class="field-title">Security Analysis</summary>
       <dl class="security-metrics" aria-live="polite">
@@ -81,7 +109,7 @@
       <section aria-labelledby="demo-title">
         <header class="security-demo-header">
           <h2 id="demo-title">Brute-Force Attack</h2>
-          <p class="hint">Tries possible keys until the decrypted text matches the original message.</p>
+          <p class="hint">Tries possible keys until the decrypted text matches the original message. The attacker is assumed to know the sequence, like knowing the algorithm.</p>
           <button type="button" class="primary" id="run-security-demo" aria-describedby="demo-note" disabled>Run Attack</button>
         </header>
         <p class="hint security-context">
@@ -106,7 +134,6 @@
           </div>
         </div>
       </section>
-
     </details>
   </main>
 </body>
